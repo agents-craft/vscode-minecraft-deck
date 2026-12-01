@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the sidecar
+        run: cargo build --release --manifest-path sidecar/Cargo.toml
+      - name: Install the extension's dependencies
+        run: npm ci
+      - name: Compile
+        run: npm run compile
+      - name: Check the sidecar answers
+        run: |
+          $out = '{"cmd":"pick"}' | .\sidecar\target\release\minesect-window.exe
+          Write-Host $out
+          if (-not ($out -match '"event":"ready"')) { throw 'the sidecar did not report ready' }
+        shell: pwsh
+      - name: Integration test (measures a real VS Code window)
+        run: npx vscode-test
