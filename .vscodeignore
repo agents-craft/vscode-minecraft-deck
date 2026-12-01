@@ -1,0 +1,19 @@
+# 只打包运行所需的内容：编译产物、sidecar 可执行文件、清单与文档。
+src/
+tsconfig.json
+.vscode-test.mjs
+.vscode/
+.github/
+scripts/
+sidecar/src/
+sidecar/target/
+sidecar/Cargo.toml
+sidecar/Cargo.lock
+node_modules/
+out/**/*.map
+**/*.ts
+.vscode-test/
+.test-output/
+CONTRIBUTING.md
+out/test/
+.gitignore
