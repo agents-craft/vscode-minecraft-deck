@@ -1,0 +1,16 @@
+node_modules/
+out/
+dist/
+*.vsix
+
+# Rust
+sidecar/target/
+
+# 测试产物
+.vscode-test/
+.test-output/
+
+# 编辑器与系统
+.DS_Store
+Thumbs.db
+*.log

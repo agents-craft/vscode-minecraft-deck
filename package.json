@@ -1,0 +1,120 @@
+{
+  "name": "minesect-vscode",
+  "displayName": "MineSect in VS Code",
+  "description": "Play Horizon (MineSect) inside a VS Code editor area: the game window follows the editor area where your code would be.",
+  "version": "0.1.0",
+  "publisher": "helix-byte",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/helix-byte/MineSect-vscode.git"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "minecraft",
+    "horizon",
+    "minesect",
+    "game"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {
+        "command": "minesect.openInEditor",
+        "title": "在编辑器区打开游戏窗口",
+        "category": "MineSect"
+      },
+      {
+        "command": "minesect.attach",
+        "title": "嵌入已在运行的游戏窗口",
+        "category": "MineSect"
+      },
+      {
+        "command": "minesect.launch",
+        "title": "启动游戏并嵌入",
+        "category": "MineSect"
+      },
+      {
+        "command": "minesect.detach",
+        "title": "把游戏窗口放回原处",
+        "category": "MineSect"
+      },
+      {
+        "command": "minesect.focusGame",
+        "title": "把键盘焦点交给游戏",
+        "category": "MineSect"
+      },
+      {
+        "command": "minesect.diagnose",
+        "title": "诊断窗口",
+        "category": "MineSect"
+      }
+    ],
+    "configuration": {
+      "title": "MineSect",
+      "properties": {
+        "minesect.embedMode": {
+          "type": "string",
+          "enum": ["auto", "follow", "embed"],
+          "enumDescriptions": [
+            "默认：等同于 follow。",
+            "游戏保持独立窗口，贴合编辑器区并被裁剪；画面正常，推荐。",
+            "实验：把游戏窗口设为 VS Code 的子窗口。位置精确，但 Horizon 的 Vulkan 交换链会因此失效，画面可能空白。"
+          ],
+          "default": "auto",
+          "description": "游戏窗口如何出现在编辑器区。"
+        },
+        "minesect.sidecarPath": {
+          "type": "string",
+          "default": "",
+          "description": "minesect-window.exe 的路径。留空则使用 sidecar/bin/win32-x64/ 或 sidecar/target/release/ 下的构建产物。"
+        },
+        "minesect.launcherPath": {
+          "type": "string",
+          "default": "",
+          "description": "horizon-launcher.exe 的路径，用于“启动游戏并嵌入”。留空则从工作区的 MineSect/launcher/target/ 里查找。"
+        },
+        "minesect.launcherArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": ["play"],
+          "description": "启动游戏时传给 horizon-launcher 的参数，例如 [\"play\", \"--instance\", \"Horizon\"]。"
+        },
+        "minesect.clientExe": {
+          "type": "string",
+          "default": "horizon-client.exe",
+          "description": "游戏窗口所属的进程可执行文件名。"
+        },
+        "minesect.autoDetachOnPanelClose": {
+          "type": "boolean",
+          "default": true,
+          "description": "关闭游戏面板时把游戏窗口放回原处。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "build:sidecar": "cargo build --release --manifest-path sidecar/Cargo.toml",
+    "test": "vscode-test",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.95.0",
+    "@vscode/test-cli": "^0.0.12",
+    "@vscode/test-electron": "^2.4.1",
+    "typescript": "^5.7.0"
+  }
+}
