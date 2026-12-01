@@ -61,7 +61,11 @@
       "properties": {
         "minesect.embedMode": {
           "type": "string",
-          "enum": ["auto", "follow", "embed"],
+          "enum": [
+            "auto",
+            "follow",
+            "embed"
+          ],
           "enumDescriptions": [
             "默认：等同于 follow。",
             "游戏保持独立窗口，贴合编辑器区并被裁剪；画面正常，推荐。",
@@ -85,7 +89,9 @@
           "items": {
             "type": "string"
           },
-          "default": ["play"],
+          "default": [
+            "play"
+          ],
           "description": "启动游戏时传给 horizon-launcher 的参数，例如 [\"play\", \"--instance\", \"Horizon\"]。"
         },
         "minesect.clientExe": {
@@ -102,10 +108,11 @@
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run compile && npm run stage:sidecar",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "build:sidecar": "cargo build --release --manifest-path sidecar/Cargo.toml",
+    "stage:sidecar": "node scripts/stage-sidecar.mjs",
     "test": "vscode-test",
     "package": "vsce package"
   },
@@ -115,6 +122,7 @@
     "@types/vscode": "^1.95.0",
     "@vscode/test-cli": "^0.0.12",
     "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^4.1.1",
     "typescript": "^5.7.0"
   }
 }
