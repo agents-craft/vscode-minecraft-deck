@@ -48,6 +48,9 @@ pub enum Command {
     },
     /// Give the keyboard to the attached game window.
     Focus,
+    /// Move the pointer into `rect` for a moment, so the webview there can learn its own screen
+    /// position from a pointer event, then put the pointer back.
+    Probe { rect: Rect },
     /// Exit.
     Quit,
 }

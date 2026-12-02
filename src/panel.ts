@@ -3,50 +3,41 @@ import { Rect } from './protocol';
 
 /** What the webview reports about itself, in CSS pixels and device-pixel ratio. */
 export interface Geometry {
-  screenX: number;
-  screenY: number;
-  left: number;
-  top: number;
+  /**
+   * Screen position of the webview's top-left corner, in CSS pixels.
+   *
+   * This cannot come from `window.screenX`: inside an iframe that stays the *window's* outer
+   * edge, while the element rectangle is relative to the webview's viewport, so the two cancel
+   * out and the result is always the window's client origin — the editor area's offset from the
+   * window (activity bar, side bar, tab bar) is lost and the game covers the whole workbench.
+   * A pointer event carries the absolute screen position (`screenX`) next to the viewport
+   * relative one (`clientX`), and their difference is the viewport's real screen origin.
+   */
+  originX: number;
+  originY: number;
   width: number;
   height: number;
   dpr: number;
-}
-
-/** The window's non-client frame, in physical pixels: client origin minus window origin. */
-export interface Inset {
-  x: number;
-  y: number;
+  /** True when the origin came from a pointer, false when only the window position was known. */
+  measured: boolean;
 }
 
 /**
  * Converts the webview's own measurement into physical screen pixels.
  *
- * `window.screenX`/`screenY` are the *window's* outer edge (they stay the window's position even
- * inside an iframe), while the element's rectangle is relative to the webview's viewport, which
- * starts at the client area. So the frame — the difference between the window and its client
- * area — has to be added back, or the game sits a border-width up and to the left.
+ * The origin is already absolute on screen, so it only needs the device-pixel ratio. No window
+ * frame offset is applied: such an offset only maps a window-relative rectangle into the client
+ * area, while this rectangle is screen-relative already.
  */
-export function toPhysical(geometry: Geometry, inset: Inset = { x: 0, y: 0 }): Rect {
+export function toPhysical(geometry: Geometry): Rect {
   const scale = geometry.dpr > 0 ? geometry.dpr : 1;
   return {
-    x: Math.round((geometry.screenX + geometry.left) * scale) + inset.x,
-    y: Math.round((geometry.screenY + geometry.top) * scale) + inset.y,
+    x: Math.round(geometry.originX * scale),
+    y: Math.round(geometry.originY * scale),
     w: Math.max(1, Math.round(geometry.width * scale)),
     h: Math.max(1, Math.round(geometry.height * scale)),
   };
 }
-
-/** The frame a window's client area sits inside, from the two rectangles the sidecar reports. */
-export function frameInset(
-  window: Rect | null | undefined,
-  client: Rect | null | undefined
-): Inset {
-  if (!window || !client) {
-    return { x: 0, y: 0 };
-  }
-  return { x: client.x - window.x, y: client.y - window.y };
-}
-
 
 interface PanelHooks {
   onGeometry(geometry: Geometry): void;
@@ -146,17 +137,38 @@ export class GamePanel {
     vscode.postMessage({
       type: 'geometry',
       geometry: {
-        screenX: window.screenX,
-        screenY: window.screenY,
-        left: rect.left,
-        top: rect.top,
+        // The viewport's own screen origin, from the pointer calibration below. Until a
+        // pointer has shown it, no geometry is reported at all, so the game is never placed
+        // on a guessed rectangle.
+        originX: origin ? origin.x : 0,
+        originY: origin ? origin.y : 0,
         width: rect.width,
         height: rect.height,
         dpr: window.devicePixelRatio || 1,
-        zoom: (window.outerWidth || 0) / (window.innerWidth || 1)
+        measured: !!origin
       }
     });
   }
+
+  // A pointer event knows both where it is on screen (screenX) and where it is in this
+  // viewport (clientX), so their difference is the viewport's absolute origin. The screen
+  // position comes from the event itself, which is why it survives the iframe.
+  let origin = null;
+
+  function calibrate(event) {
+    if (typeof event.screenX !== 'number' || typeof event.clientX !== 'number') {
+      return;
+    }
+    origin = {
+      x: event.screenX - event.clientX,
+      y: event.screenY - event.clientY
+    };
+    schedule();
+  }
+
+  window.addEventListener('pointermove', calibrate, true);
+  window.addEventListener('pointerdown', calibrate, true);
+  window.addEventListener('mousemove', calibrate, true);
 
   let frame = 0;
   function schedule() {

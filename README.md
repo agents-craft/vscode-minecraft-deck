@@ -70,18 +70,33 @@ npm run compile
 
 ## 几何是怎么算准的
 
-编辑器区的矩形来自 Webview 自己：
+编辑器区的矩形不能靠 `window.screenX` 求出来：
 
 ```js
 const rect = probe.getBoundingClientRect();
 const scale = window.devicePixelRatio;
-// window.screenX/Y 是「窗口外框」的 CSS 坐标，而 rect 相对 Webview 视口（客户区）——
-// 两者差一个边框宽度，必须补回来，否则游戏会整体偏左上。
 ```
 
-`screenX` 在 iframe 里仍然是**窗口外框**的位置，这一点容易踩坑。边框宽度由 sidecar 报告的
-`host`（整窗矩形）与 `host_client`（客户区矩形）之差求出。这个换算有集成测试守着
-（`src/test/geometry.test.ts`），会断言换算结果落在客户区内。
+在 webview 的 iframe 里，`getBoundingClientRect()` 的 `left/top` 恒为 `0`（它相对 webview 视口，
+而视口就是面板本身），`window.screenX/Y` 又是**整个 VS Code 窗口**的位置。两者相加永远等于
+窗口客户区原点——活动栏、侧边栏、标签栏的偏移全部丢失，游戏会盖住整个工作台。
+
+真正可靠的来源是**指针事件**：它同时带 `screenX`（屏幕绝对坐标）和 `clientX`（视口相对坐标），
+两者之差就是 webview 视口在屏幕上的真实原点：
+
+```js
+origin = { x: event.screenX - event.clientX, y: event.screenY - event.clientY };
+```
+
+校准前 webview 不上报几何，扩展也就不会把游戏放到猜测的位置上。
+
+指针事件需要有人把鼠标移进面板。`SetCursorPos` 只改位置、不产生输入，`SendInput` 又受输入队列
+归属限制（测试进程、服务里拿不到），所以 sidecar 用 `PostMessageW` 把 `WM_MOUSEMOVE` 直接投给
+Chromium 的渲染子窗口（`Chrome_RenderWidgetHostHWND`）。扩展按客户区内的几个分布点依次探测，
+命中面板即完成校准，全程不需要用户移动鼠标。
+
+集成测试守着这条链路（`src/test/geometry.test.ts`）：它会断言 `measured === true`，并断言算出的
+矩形**不是**从客户区原点开始——一旦偏移再次丢失，测试立即失败。
 
 ## 已知限制
 

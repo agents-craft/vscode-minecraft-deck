@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { frameInset, GamePanel, Geometry, toPhysical } from './panel';
+import { GamePanel, Geometry, toPhysical } from './panel';
 import { EmbedMode, Rect } from './protocol';
 import { Sidecar } from './sidecar';
 
@@ -11,7 +11,6 @@ export interface MeasureResult {
   computed: Rect;
   raw?: Geometry;
   dpr?: number;
-  inset: { x: number; y: number };
   hostWindow: Rect | null;
   hostClient: Rect | null;
   insideClient: boolean | null;
@@ -42,18 +41,26 @@ class Controller implements vscode.Disposable {
    * The window's frame, in physical pixels: the webview reports positions against the window's
    * outer edge, while the editor area lives in the client area, so `x`/`y` need this offset.
    */
-  private async frame(): Promise<{ window: Rect | null; client: Rect | null; inset: { x: number; y: number } }> {
+  private async frame(): Promise<{ window: Rect | null; client: Rect | null }> {
     const reply = await this.sidecar.pick();
     const body = reply.body?.event === 'ok' ? reply.body : undefined;
-    const window = body?.host?.rect ?? null;
-    const client = body?.host_client ?? null;
-    return { window, client, inset: frameInset(window, client) };
+    return { window: body?.host?.rect ?? null, client: body?.host_client ?? null };
   }
 
-  /** The rectangle the game should cover, now that the webview and the window are both known. */
+  /** The webview's area, reusing the last report only when a pointer already calibrated it. */
+  private area(panel: GamePanel): Geometry | null {
+    const geometry = panel.geometry;
+    return geometry?.measured ? geometry : null;
+  }
+
+  /**
+   * The rectangle the game should cover, now that the webview has measured itself.
+   *
+   * The webview reports an absolute screen origin, so no window frame offset is applied: that
+   * offset only maps window-relative rectangles into the client area.
+   */
   private async rectFor(geometry: Geometry): Promise<Rect> {
-    const { inset } = await this.frame();
-    return toPhysical(geometry, inset);
+    return toPhysical(geometry);
   }
 
   /**
@@ -62,15 +69,14 @@ class Controller implements vscode.Disposable {
    */
   async measure(): Promise<MeasureResult> {
     const panel = await this.openPanel();
-    const geometry = panel.geometry ?? (await this.waitForGeometry(panel));
+    const geometry = this.area(panel) ?? (await this.waitForGeometry(panel));
     const frame = await this.frame();
-    const computed = toPhysical(geometry, frame.inset);
+    const computed = toPhysical(geometry);
     const client = frame.client;
     return {
       computed,
       raw: geometry,
       dpr: geometry.dpr,
-      inset: frame.inset,
       hostWindow: frame.window,
       hostClient: client,
       insideClient: client
@@ -114,8 +120,13 @@ class Controller implements vscode.Disposable {
   private onGeometry(geometry: Geometry): void {
     if (!this.attached) {
       this.panel?.setStatus(
-        '区域已测量。运行“MineSect: 在编辑器区打开游戏窗口”把游戏放上来。'
+        geometry.measured
+          ? '区域已测量。运行“MineSect: 在编辑器区打开游戏窗口”把游戏放上来。'
+          : '正在等待鼠标校准区域…请在面板内移动一下鼠标。'
       );
+      return;
+    }
+    if (!geometry.measured) {
       return;
     }
     void this.rectFor(geometry).then((rect) => {
@@ -144,7 +155,7 @@ class Controller implements vscode.Disposable {
   /** Embeds the running game, waiting a little for it to open its window. */
   async attach(timeoutMs = 30_000): Promise<void> {
     const panel = await this.openPanel();
-    const geometry = panel.geometry ?? (await this.waitForGeometry(panel));
+    const geometry = this.area(panel) ?? (await this.waitForGeometry(panel));
     const rect = await this.rectFor(geometry);
     this.lastRect = rect;
     const deadline = Date.now() + timeoutMs;
@@ -173,18 +184,53 @@ class Controller implements vscode.Disposable {
     throw new Error(lastError || '连接游戏窗口超时');
   }
 
-  /** Waits until the webview has reported its area at least once. */
-  private async waitForGeometry(panel: GamePanel, timeoutMs = 20_000): Promise<Geometry> {
+  /**
+   * Waits until a pointer has calibrated the webview at least once.
+   *
+   * A webview cannot work out where it sits on screen by itself: inside an iframe its element
+   * rectangle starts at the viewport origin and `window.screenX` is the whole window's position,
+   * so only a pointer event carries both coordinates. The sidecar therefore moves the pointer
+   * into the panel once and puts it back, which keeps the calibration automatic.
+   */
+  private async waitForGeometry(panel: GamePanel, timeoutMs = 30_000): Promise<Geometry> {
+    const points = await this.probePoints();
     const deadline = Date.now() + timeoutMs;
+    let index = 0;
     while (Date.now() < deadline) {
       panel.measure();
-      await new Promise((resolve) => setTimeout(resolve, 200));
       const geometry = panel.geometry;
-      if (geometry) {
+      if (geometry?.measured) {
         return geometry;
       }
+      if (index < points.length) {
+        await this.sidecar.probe(points[index]);
+        index += 1;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
     }
-    throw new Error('编辑器区还没有测量完成，请稍后再试。');
+    throw new Error('编辑器区还没有测量完成，请把鼠标移到游戏面板里再试一次。');
+  }
+
+  /**
+   * Points for the sidecar to drop the pointer on, in the order that finds the panel fastest.
+   *
+   * The panel sits in the editor area, which is the part of the client area right of the side
+   * bar and above the panel area, but how large each of those is depends on the layout the user
+   * chose. Trying a few well-spread points inside the client area covers the common layouts
+   * without knowing any of them.
+   */
+  private async probePoints(): Promise<Rect[]> {
+    const { client } = await this.frame();
+    if (!client) {
+      return [];
+    }
+    const at = (fx: number, fy: number): Rect => ({
+      x: Math.round(client.x + client.w * fx),
+      y: Math.round(client.y + client.h * fy),
+      w: 1,
+      h: 1,
+    });
+    return [at(0.35, 0.3), at(0.25, 0.25), at(0.45, 0.35), at(0.3, 0.4), at(0.5, 0.3)];
   }
 
   async detach(): Promise<void> {

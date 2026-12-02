@@ -25,6 +25,7 @@ export type Command =
   | { cmd: 'detach' }
   | { cmd: 'status'; rect?: Rect }
   | { cmd: 'focus' }
+  | { cmd: 'probe'; rect: Rect }
   | { cmd: 'quit' };
 
 export interface Body {
