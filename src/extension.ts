@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { GamePanel, Geometry, toPhysical } from './panel';
 import { EmbedMode, Rect } from './protocol';
-import { Sidecar } from './sidecar';
+import { Sidecar, clientName, resolveConfiguredPath } from './sidecar';
 
 /** What `measure` reports: the editor area, the window it must land inside, and the verdict. */
 export interface MeasureResult {
@@ -91,6 +91,52 @@ class Controller implements vscode.Disposable {
 
   private mode(): EmbedMode {
     return vscode.workspace.getConfiguration('minesect').get<EmbedMode>('embedMode', 'auto');
+  }
+
+  /** The configured `horizon-client.exe` path, resolved for display, or empty when unset. */
+  private clientPathSetting(): string {
+    const configured = vscode.workspace.getConfiguration('minesect').get<string>('clientPath', '');
+    if (!configured) {
+      return '（未设置，使用进程名）';
+    }
+    const resolved = resolveConfiguredPath(configured);
+    return `${resolved}${existsSync(resolved) ? '' : '（文件不存在）'}`;
+  }
+
+  /** The sidecar reads the client executable once at startup, so a change needs a new one. */
+  restartSidecar(): void {
+    this.attached = false;
+    this.sidecar.restart();
+    this.panel?.setStatus('游戏可执行文件设置已更新，下次接管会重新查找窗口。');
+  }
+
+  /**
+   * Asks for the game executable and stores it in the user's settings.
+   *
+   * Writing the path by hand is error-prone on Windows, and the setting is the only thing the
+   * extension needs to find the window, so a file dialog is the natural way in.
+   */
+  async pickClientPath(): Promise<void> {
+    const config = vscode.workspace.getConfiguration('minesect');
+    const current = config.get<string>('clientPath', '');
+    const picked = await vscode.window.showOpenDialog({
+      title: '选择 horizon-client.exe',
+      canSelectMany: false,
+      canSelectFiles: true,
+      canSelectFolders: false,
+      filters: { '可执行文件': ['exe'] },
+      defaultUri: current
+        ? vscode.Uri.file(resolveConfiguredPath(current))
+        : vscode.workspace.workspaceFolders?.[0]?.uri,
+    });
+    const target = picked?.[0];
+    if (!target) {
+      return;
+    }
+    await config.update('clientPath', target.fsPath, vscode.ConfigurationTarget.Global);
+    void vscode.window.showInformationMessage(
+      `MineSect 已使用 ${path.basename(target.fsPath)}：${target.fsPath}`
+    );
   }
 
   /** Opens the editor-area panel that the game covers. */
@@ -288,6 +334,8 @@ class Controller implements vscode.Disposable {
       `VS Code：${vscode.version}`,
       `编辑器区：${this.lastRect ? JSON.stringify(this.lastRect) : '尚未测量'}`,
       `模式设置：${this.mode()}`,
+      `游戏进程名：${clientName()}`,
+      `游戏路径设置：${this.clientPathSetting()}`,
       `VS Code 窗口：${body?.host ? `${body.host.exe} (pid ${body.host.pid}) ${JSON.stringify(body.host.rect)}` : '未找到'}`,
       `游戏窗口：${body?.game ? `${body.game.exe} (pid ${body.game.pid})「${body.game.title}」${JSON.stringify(body.game.rect)}` : '未找到'}`,
     ];
@@ -320,6 +368,14 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (
+        event.affectsConfiguration('minesect.clientPath') ||
+        event.affectsConfiguration('minesect.clientExe')
+      ) {
+        controller.restartSidecar();
+      }
+    }),
     vscode.commands.registerCommand(
       'minesect.openInEditor',
       guard(async () => {
@@ -349,6 +405,10 @@ export function activate(context: vscode.ExtensionContext): void {
         const details = await controller.diagnose();
         await vscode.window.showInformationMessage(details, { modal: true, detail: details }, '复制');
       })
+    ),
+    vscode.commands.registerCommand(
+      'minesect.pickClientPath',
+      guard(() => controller.pickClientPath())
     )
   );
 }
