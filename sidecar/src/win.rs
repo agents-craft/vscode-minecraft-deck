@@ -32,15 +32,15 @@ use windows_sys::Win32::UI::HiDpi::{
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetAncestor, GetClassNameW, GetClientRect, GetForegroundWindow, GetParent,
-    GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow, SetParent,
-    SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE,
-    GA_ROOT, HWND_TOPMOST, HWND_TOP, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE, WINDOWPLACEMENT, WS_CAPTION,
-    WS_CHILD, WS_EX_APPWINDOW, WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU,
-    WS_THICKFRAME, WS_VISIBLE,
+    EnumChildWindows, EnumWindows, GetAncestor, GetClassNameW, GetClientRect, GetForegroundWindow,
+    GetParent, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW,
+    GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
+    SetForegroundWindow, SetParent, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow,
+    GWL_EXSTYLE, GWL_STYLE, GA_ROOT, HWND_TOPMOST, HWND_TOP, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE,
+    WINDOWPLACEMENT, WM_MOUSEMOVE, WS_CAPTION, WS_CHILD, WS_EX_APPWINDOW, WS_EX_CLIENTEDGE,
+    WS_EX_DLGMODALFRAME, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX,
+    WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -167,6 +167,7 @@ pub fn handle(command: crate::protocol::Command) -> Reply {
         Command::Detach => detach(),
         Command::Status { rect } => status(rect),
         Command::Focus => focus(),
+        Command::Probe { rect } => probe(rect),
         Command::Quit => Ok(Body::default()),
     };
     match result {
@@ -376,6 +377,66 @@ fn focus() -> Result<Body, String> {
         mode: Some("focused"),
         ..Body::default()
     })
+}
+
+/// Moves the pointer to the middle of `rect` and back, so the webview there sees a pointer
+/// event. A webview cannot work out where it sits on screen by itself: inside an iframe its
+/// element rectangle starts at the viewport origin, and `window.screenX` is the whole window's
+/// position, so only a pointer carries both coordinates. This is what lets the extension learn
+/// the editor area's true place without asking the user to wave the mouse.
+fn probe(rect: Rect) -> Result<Body, String> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
+    let host = find_host().ok_or_else(|| "could not find the VS Code window".to_string())?;
+    let render = find_render(host)
+        .ok_or_else(|| "could not find the renderer window".to_string())?;
+    // Client coordinates of the point, relative to the renderer, which spans the client area.
+    let mut client = POINT {
+        x: rect.x + rect.w / 2,
+        y: rect.y + rect.h / 2,
+    };
+    unsafe {
+        let mut origin = POINT { x: 0, y: 0 };
+        ClientToScreen(render, &mut origin);
+        client.x -= origin.x;
+        client.y -= origin.y;
+        // `SendInput` is filtered by the input queue the caller belongs to, and a test run or a
+        // service has no such queue, so the move never reaches the renderer. Posting the
+        // message to the renderer itself goes straight there: the page turns it into a pointer
+        // event, which is all the calibration needs.
+        let lparam = ((client.y as isize) << 16) | (client.x as isize & 0xFFFF);
+        for step in 0..3 {
+            let x = client.x - 6 + step * 6;
+            let y = client.y - 4 + step * 4;
+            let lp = ((y as isize) << 16) | (x as isize & 0xFFFF);
+            PostMessageW(render, WM_MOUSEMOVE, 0, lp);
+            std::thread::sleep(Duration::from_millis(40));
+        }
+        PostMessageW(render, WM_MOUSEMOVE, 0, lparam);
+    }
+    Ok(Body::default())
+}
+
+/// The Chromium renderer child window: everything the page draws and receives input on.
+fn find_render(host: HWND) -> Option<HWND> {
+    struct Search {
+        found: Option<HWND>,
+    }
+    unsafe extern "system" fn callback(hwnd: HWND, lparam: LPARAM) -> i32 {
+        let search = &mut *(lparam as *mut Search);
+        let mut class = [0u16; 64];
+        let len = GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32);
+        let name = String::from_utf16_lossy(&class[..len.max(0) as usize]);
+        if name.contains("Chrome_RenderWidgetHostHWND") {
+            search.found = Some(hwnd);
+            return FALSE;
+        }
+        TRUE
+    }
+    let mut search = Search { found: None };
+    unsafe {
+        EnumChildWindows(host, Some(callback), &mut search as *mut Search as LPARAM);
+    }
+    search.found
 }
 
 fn mode_name(mode: Mode) -> &'static str {

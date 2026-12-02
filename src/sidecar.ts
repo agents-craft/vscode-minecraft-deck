@@ -195,6 +195,10 @@ export class Sidecar extends EventEmitter {
     return this.send(rect ? { cmd: 'status', rect } : { cmd: 'status' });
   }
 
+  probe(rect: Rect): Promise<SidecarReply> {
+    return this.send({ cmd: 'probe', rect });
+  }
+
   dispose(): void {
     const child = this.child;
     this.child = undefined;

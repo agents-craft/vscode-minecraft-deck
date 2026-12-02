@@ -38,6 +38,10 @@ suite('editor-area geometry', () => {
     );
     assert.ok(measured.raw, 'the webview never reported its own measurement');
     assert.ok(
+      measured.raw!.measured,
+      'the webview was never calibrated by a pointer, so its origin is only the window client origin'
+    );
+    assert.ok(
       Math.abs(measured.computed.w - measured.raw!.width * measured.raw!.dpr) <= 2,
       `width ${measured.computed.w} is not the CSS width ${measured.raw!.width} times ${measured.raw!.dpr}`
     );
@@ -48,6 +52,15 @@ suite('editor-area geometry', () => {
       `the area ${JSON.stringify(measured.computed)} is outside the window's client area ${JSON.stringify(
         measured.hostClient
       )}`
+    );
+    // The regression this guards: an origin equal to the client origin means the editor area's
+    // offset from the window (activity bar, side bar, tab bar) was lost, and the game would
+    // cover the whole workbench instead of just the editor.
+    assert.ok(
+      measured.computed.x > measured.hostClient!.x || measured.computed.y > measured.hostClient!.y,
+      `the area ${JSON.stringify(measured.computed)} starts at the window client origin ${JSON.stringify(
+        measured.hostClient
+      )}: the editor area's offset was lost`
     );
   });
 });
