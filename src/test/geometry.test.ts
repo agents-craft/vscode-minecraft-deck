@@ -14,7 +14,7 @@ interface Controller {
 suite('editor-area geometry', () => {
   test('the reported area is a physical rectangle inside the VS Code window', async function () {
     this.timeout(90_000);
-    const extension = vscode.extensions.getExtension('helix-byte.minesect-vscode');
+    const extension = vscode.extensions.getExtension('agents-craft.vscode-minecraft-deck');
     if (!extension) {
       console.warn('[minesect] the extension under test was not found by its id');
     }

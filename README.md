@@ -1,6 +1,6 @@
 # MineSect in VS Code
 
-把 [Horizon](https://github.com/helix-byte/MineSect)（MineSect）的游戏窗口放进 VS Code 的**编辑器区**——
+把 [Horizon](https://github.com/agents-craft/horizon)（MineSect）的游戏窗口放进 VS Code 的**编辑器区**——
 不再是另开一个窗口独占屏幕，而是让游戏画面出现在你原本写代码的地方。
 
 ## 它解决什么问题
@@ -140,5 +140,5 @@ npx vscode-test      # 集成测试：测量编辑器区并核对 DPI 换算
 ## 许可证
 
 本项目以 MIT 许可证发布。它**不包含** Horizon 的代码；Horizon 本体在
-[helix-byte/MineSect](https://github.com/helix-byte/MineSect)，适用其自身的
+[agents-craft/horizon](https://github.com/agents-craft/horizon)，适用其自身的
 LGPL-3.0-or-later。

@@ -1,13 +1,13 @@
 {
-  "name": "minesect-vscode",
+  "name": "vscode-minecraft-deck",
   "displayName": "MineSect in VS Code",
   "description": "Play Horizon (MineSect) inside a VS Code editor area: the game window follows the editor area where your code would be.",
   "version": "0.1.0",
-  "publisher": "helix-byte",
+  "publisher": "agents-craft",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/helix-byte/MineSect-vscode.git"
+    "url": "https://github.com/agents-craft/vscode-minecraft-deck.git"
   },
   "engines": {
     "vscode": "^1.95.0"
