@@ -24,13 +24,13 @@ suite('client executable settings', () => {
 
   test('a relative path is resolved against the workspace root', () => {
     assert.strictEqual(
-      resolveAgainst('C:\\ws', 'MineSect\\target\\release\\horizon-client.exe'),
-      'C:\\ws\\MineSect\\target\\release\\horizon-client.exe'
+      resolveAgainst('C:\\ws', 'horizon\\target\\release\\horizon-client.exe'),
+      'C:\\ws\\horizon\\target\\release\\horizon-client.exe'
     );
   });
 
   test('an absolute path and a missing root are left alone', () => {
     assert.strictEqual(resolveAgainst('C:\\ws', 'D:\\game\\horizon-client.exe'), 'D:\\game\\horizon-client.exe');
-    assert.strictEqual(resolveAgainst(undefined, 'MineSect\\horizon-client.exe'), 'MineSect\\horizon-client.exe');
+    assert.strictEqual(resolveAgainst(undefined, 'horizon\\horizon-client.exe'), 'horizon\\horizon-client.exe');
   });
 });

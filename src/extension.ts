@@ -302,13 +302,13 @@ class Controller implements vscode.Disposable {
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const candidates = [
       configured,
-      workspaceRoot && path.join(workspaceRoot, 'MineSect', 'launcher', 'target', 'release', 'horizon-launcher.exe'),
-      workspaceRoot && path.join(workspaceRoot, 'MineSect', 'launcher', 'target', 'debug', 'horizon-launcher.exe'),
+      workspaceRoot && path.join(workspaceRoot, 'horizon', 'launcher', 'target', 'release', 'horizon-launcher.exe'),
+      workspaceRoot && path.join(workspaceRoot, 'horizon', 'launcher', 'target', 'debug', 'horizon-launcher.exe'),
     ].filter((candidate): candidate is string => !!candidate);
     const launcher = candidates.find((candidate) => existsSync(candidate));
     if (!launcher) {
       throw new Error(
-        '找不到 horizon-launcher.exe。请设置 minesect.launcherPath，或先在 MineSect 子模块里 cargo build --release。'
+        '找不到 horizon-launcher.exe。请设置 minesect.launcherPath，或先在 horizon 子模块里 cargo build --release。'
       );
     }
     const args = config.get<string[]>('launcherArgs', ['play']);

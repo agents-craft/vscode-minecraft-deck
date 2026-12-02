@@ -64,7 +64,7 @@ npm run compile
 | --- | --- | --- |
 | `minesect.embedMode` | `auto` | `auto` / `follow` / `embed` |
 | `minesect.sidecarPath` | 空 | sidecar 可执行文件路径；留空用 `sidecar/bin/win32-x64/` 或 `sidecar/target/release/` |
-| `minesect.launcherPath` | 空 | `horizon-launcher.exe` 路径；留空从工作区的 `MineSect/launcher/target/` 里找 |
+| `minesect.launcherPath` | 空 | `horizon-launcher.exe` 路径；留空从工作区的 `horizon/launcher/target/` 里找 |
 | `minesect.launcherArgs` | `["play"]` | 启动时传给启动器的参数 |
 | `minesect.clientPath` | 空 | `horizon-client.exe` 路径（可写相对工作区的相对路径）；留空则按 `minesect.clientExe` 的进程名匹配 |
 | `minesect.clientExe` | `horizon-client.exe` | 游戏进程名；`minesect.clientPath` 留空时使用 |

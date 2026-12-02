@@ -87,7 +87,7 @@
         "minesect.launcherPath": {
           "type": "string",
           "default": "",
-          "description": "horizon-launcher.exe 的路径，用于“启动游戏并嵌入”。留空则从工作区的 MineSect/launcher/target/ 里查找。"
+          "description": "horizon-launcher.exe 的路径，用于“启动游戏并嵌入”。留空则从工作区的 horizon/launcher/target/ 里查找。"
         },
         "minesect.launcherArgs": {
           "type": "array",
