@@ -56,6 +56,7 @@ npm run compile
 | `MineSect: 把游戏窗口放回原处` | 解除接管，还原样式与位置 |
 | `MineSect: 把键盘焦点交给游戏` | 焦点从编辑器转到游戏窗口 |
 | `MineSect: 诊断窗口` | 打印 sidecar 找到的两个窗口、矩形与模式 |
+| `MineSect: 选择 horizon-client.exe 的位置` | 选好游戏可执行文件并写入 `minesect.clientPath` |
 
 ## 设置
 
@@ -65,7 +66,8 @@ npm run compile
 | `minesect.sidecarPath` | 空 | sidecar 可执行文件路径；留空用 `sidecar/bin/win32-x64/` 或 `sidecar/target/release/` |
 | `minesect.launcherPath` | 空 | `horizon-launcher.exe` 路径；留空从工作区的 `MineSect/launcher/target/` 里找 |
 | `minesect.launcherArgs` | `["play"]` | 启动时传给启动器的参数 |
-| `minesect.clientExe` | `horizon-client.exe` | 游戏进程名 |
+| `minesect.clientPath` | 空 | `horizon-client.exe` 路径（可写相对工作区的相对路径）；留空则按 `minesect.clientExe` 的进程名匹配 |
+| `minesect.clientExe` | `horizon-client.exe` | 游戏进程名；`minesect.clientPath` 留空时使用 |
 | `minesect.autoDetachOnPanelClose` | `true` | 关面板时自动还原 |
 
 ## 几何是怎么算准的

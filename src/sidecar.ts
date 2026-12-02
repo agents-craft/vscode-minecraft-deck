@@ -4,6 +4,32 @@ import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Command, EmbedMode, Reply, Rect } from './protocol';
+import { clientExeName, resolveAgainst } from './paths';
+
+/**
+ * Resolves a configured path against the first workspace folder.
+ *
+ * The setting is written by hand in `settings.json`, where a relative path is far easier to
+ * read than an absolute one, and the workspace is what "relative" can sensibly mean here.
+ */
+export function resolveConfiguredPath(configured: string): string {
+  const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  return resolveAgainst(root, configured);
+}
+
+/**
+ * The executable name the sidecar matches game windows against.
+ *
+ * A full path is what the user actually knows (the game may sit anywhere), but the sidecar
+ * compares process names, so only the last segment is passed on.
+ */
+export function clientName(): string {
+  const config = vscode.workspace.getConfiguration('minesect');
+  return clientExeName(
+    config.get<string>('clientPath', ''),
+    config.get<string>('clientExe', 'horizon-client.exe')
+  );
+}
 
 /** One request answered by the sidecar, or the error that stopped it. */
 export interface SidecarReply {
@@ -41,9 +67,7 @@ export class Sidecar extends EventEmitter {
       );
     }
     const args: string[] = [];
-    const clientExe = vscode.workspace
-      .getConfiguration('minesect')
-      .get<string>('clientExe', 'horizon-client.exe');
+    const clientExe = clientName();
     if (clientExe) {
       args.push('--client-exe', clientExe);
     }
@@ -213,5 +237,15 @@ export class Sidecar extends EventEmitter {
       // The pipe is gone already: killing is enough.
     }
     setTimeout(() => child.kill(), 500);
+  }
+
+  /**
+   * Stops the process so the next request starts a new one.
+   *
+   * The client executable is a launch argument, fixed for the lifetime of the process, so a
+   * changed setting can only take effect in a fresh process.
+   */
+  restart(): void {
+    this.dispose();
   }
 }
